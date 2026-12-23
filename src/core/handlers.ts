@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 import { cap, cleanSource, poolFor, readSecrets, type PageCopy, type Secrets, type Site } from "./config"
 import { readCapped, readForm, readJson } from "./body"
 import { acceptableAddress, isEmail, normalizeEmail, type Resolver } from "./email"
-import { idempotencyKey, renderMail, resendMailer, unsubscribeHeaders, type Mailer } from "./mail"
+import { confirmationMail, idempotencyKey, renderMail, resendMailer, unsubscribeHeaders, type Mailer } from "./mail"
 import { supabaseStore } from "./supabase-store"
 import type { NlRow, Store } from "./store"
 import { DEFAULT_PAGES, htmlResponse, page } from "./html"
@@ -227,13 +227,12 @@ export async function afterNewsletterSignup(ctx: Ctx, email: string, source: str
   const undo = () => store.nlRestorePending(site.table, email, tokenHash, row)
   const day = await store.takeSend(pool, limit)
   if (!day) return undo()
-  const copy = site.copy.confirm!
-  const { text, html } = renderMail(copy, confirmUrl(site, token), site.signer)
+  const { subject, text, html } = confirmationMail(site, confirmUrl(site, token), now)
   const sent = await mailer.send({
     from: site.from,
     to: email,
     replyTo: site.replyTo,
-    subject: copy.subject,
+    subject,
     text,
     html,
     idempotencyKey: idempotencyKey(site.site, pool, email, "confirm", tokenHash),

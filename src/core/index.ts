@@ -1,5 +1,5 @@
 export { defineSite, poolFor, readSecrets, ConfigError, TABLE_RE, HOST_RE, SITE_RE, DEV_POOL, DEV_POOL_LIMIT } from "./config"
-export type { Site, SiteInput, Kind, MailCopy, PageCopy, EnvNames } from "./config"
+export type { Site, SiteInput, Kind, MailCopy, PageCopy, EnvNames, ConfirmMail, DesignedMail } from "./config"
 export { isEmail, normalizeEmail, isDisposable, hasMailServer, acceptableAddress, DNS_MS } from "./email"
 export type { Resolver } from "./email"
 export { readJson, readCapped, MAX_BODY_BYTES } from "./body"
