@@ -65,7 +65,7 @@ export function resendMailer(apiKey: string, fetchImpl: typeof fetch = fetch, ms
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex")
 
 /** The pool is part of the key, so a preview (dev pool) and a production send of the same mail never share one. */
-export function idempotencyKey(site: string, pool: string, email: string, kind: "confirm" | "welcome" | "already", part: string): string {
+export function idempotencyKey(site: string, pool: string, email: string, kind: "confirm" | "welcome" | "already" | "alert", part: string): string {
   return sha256(`${site}|${pool}|${email}|${kind}|${part}`)
 }
 
@@ -112,6 +112,14 @@ export function confirmationMail(site: Site, link: string, now: Date): DesignedM
   }
   console.error("[signup-kit] confirmMail unusable, sending the standard email:", problem)
   return standard()
+}
+
+/** The site owner's "someone confirmed" email. */
+export function alertMail(email: string, at: Date, timeZone = "America/Chicago"): DesignedMail {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true })
+  const p = Object.fromEntries(f.formatToParts(at).map((x) => [x.type, x.value]))
+  const text = `${email} confirmed on ${p.month} ${p.day} at ${p.hour}:${p.minute} ${p.dayPeriod!.toLowerCase()}.`
+  return { subject: "New newsletter subscriber", text, html: `<!doctype html><html><body><p>${esc(text)}</p></body></html>` }
 }
 
 export function unsubscribeHeaders(oneClickUrl: string): Record<string, string> {

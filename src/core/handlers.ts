@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 import { cap, cleanSource, poolFor, readSecrets, type PageCopy, type Secrets, type Site } from "./config"
 import { readCapped, readForm, readJson } from "./body"
 import { acceptableAddress, isEmail, normalizeEmail, type Resolver } from "./email"
-import { confirmationMail, idempotencyKey, renderMail, resendMailer, unsubscribeHeaders, type Mailer } from "./mail"
+import { alertMail, confirmationMail, idempotencyKey, renderMail, resendMailer, unsubscribeHeaders, type Mailer } from "./mail"
 import { supabaseStore } from "./supabase-store"
 import type { NlRow, Store } from "./store"
 import { DEFAULT_PAGES, htmlResponse, page } from "./html"
@@ -254,6 +254,29 @@ function resultRedirect(site: Site, result: string): Response {
   return new Response(null, { status: 303, headers: { location: target, ...NO_STORE } })
 }
 
+/** Tells the site's owner after the reply. The subscriber is already confirmed, so nothing here can throw or change the
+    answer, the log line carries no address, and the send takes no slot from the pool that sign-ups use. */
+function alertOwner(ctx: Ctx, deps: Deps, confirmed: string | true, at: Date, tokenHash: string): void {
+  const { site, mailer } = ctx
+  const to = site.confirmAlert
+  if (!to) return
+  const failed = (why: string) => console.error("[signup-kit] subscriber alert not sent:", why)
+  if (confirmed === true) return failed("the store returned no address")
+  try {
+    deps.defer(async () => {
+      try {
+        const key = idempotencyKey(site.site, poolFor(site, ctx.env).pool, confirmed, "alert", tokenHash)
+        const sent = await mailer.send({ from: site.from, to, ...alertMail(confirmed, at, site.alertTimeZone), idempotencyKey: key })
+        if (!sent.ok) failed(sent.reason)
+      } catch {
+        failed("error")
+      }
+    })
+  } catch {
+    failed("could not be scheduled")
+  }
+}
+
 export async function newsletterConfirm(req: Request, site: Site, deps: Deps): Promise<Response> {
   const url = new URL(req.url)
   const ownPage = site.paths.confirmPage !== site.paths.confirmApi
@@ -273,7 +296,12 @@ export async function newsletterConfirm(req: Request, site: Site, deps: Deps): P
     try {
       const now = ctx.now()
       const since = new Date(now.getTime() - CONFIRM_WINDOW_MS).toISOString()
-      if (await ctx.store.nlConfirm(site.table, hashToken(t), since, now.toISOString())) result = "confirmed"
+      const tokenHash = hashToken(t)
+      const confirmed = await ctx.store.nlConfirm(site.table, tokenHash, since, now.toISOString())
+      if (confirmed) {
+        result = "confirmed"
+        alertOwner(ctx, deps, confirmed, now, tokenHash)
+      }
     } catch (err) {
       console.error("[signup-kit] confirm failed:", err instanceof Error ? err.message : "error")
       return unavailablePage(site)

@@ -198,6 +198,15 @@ describe("newsletter store", () => {
     await s.nlMarkUndeliverable(t, ["n4@example.com", "missing@example.com"], "bounced", "2026-10-08T07:01:00.000Z")
     expect(await s.nlFind(t, "n4@example.com")).toMatchObject({ status: "unsubscribed", unsubscribe_reason: "bounced" })
   })
+  it("confirm returns the address once, then false for a used or unknown token", async () => {
+    const s = store()
+    const fields = { ...f("2026-10-08T07:00:00.000Z"), confirm_token_hash: hashToken("confirm-once") }
+    await s.nlInsertPending(t, "n5+tag@example.com", "footer", fields)
+    const confirm = (hash: string) => s.nlConfirm(t, hash, "2026-10-07T07:00:00.000Z", "2026-10-08T07:05:00.000Z")
+    expect(await confirm(fields.confirm_token_hash)).toBe("n5+tag@example.com")
+    expect(await confirm(fields.confirm_token_hash)).toBe(false)
+    expect(await confirm(hashToken("unknown"))).toBe(false)
+  })
   it("full flow on the real store: sign up, then confirm through the POST button", async () => {
     const site = newsletterSite()
     const mailer = fakeMailer()

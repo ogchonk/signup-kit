@@ -62,7 +62,9 @@ export interface Store {
   nlInsertPending(table: string, email: string, source: string, fields: PendingFields): Promise<"new" | "race">
   /** Undo of nlToPending/nlInsertPending, only while the row is pending with the given token hash. */
   nlRestorePending(table: string, email: string, tokenHash: string, previous: NlRow | null): Promise<void>
-  nlConfirm(table: string, tokenHash: string, since: string, now: string): Promise<boolean>
+  /** Confirms the pending row with this token. Returns its address, or false when none matched. A store that returns a bare
+      `true` still confirms, but the site's confirmAlert can't be sent. */
+  nlConfirm(table: string, tokenHash: string, since: string, now: string): Promise<string | boolean>
   nlUnsubscribe(table: string, email: string, reason: UnsubscribeReason, now: string): Promise<"done" | "already" | "unknown">
   nlMarkUndeliverable(table: string, emails: string[], reason: "bounced" | "complained", now: string): Promise<void>
 }

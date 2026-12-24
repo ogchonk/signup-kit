@@ -61,6 +61,10 @@ confirmMail: ({ link, now }) =>
 It must be synchronous, and both `text` and `html` must contain the link. If it throws or returns
 something unusable, one line is logged and the standard email goes out instead.
 
+To get a short email each time someone confirms, set `confirmAlert: "you@example.com"` on a newsletter. It goes out
+after the reply, takes nothing from the daily send pool, and a failure is only logged. Times are shown in
+`alertTimeZone` (default `America/Chicago`).
+
 Environment (names configurable per site): `RESEND_API_KEY`, `SIGNUP_SECRET`, `SUPABASE_URL`,
 `SUPABASE_SECRET_KEY` (falls back to `SUPABASE_SERVICE_ROLE_KEY`), and for newsletters
 `RESEND_WEBHOOK_SECRET`. Missing or malformed secrets answer 503, never a crash.
