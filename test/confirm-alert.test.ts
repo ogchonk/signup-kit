@@ -24,7 +24,7 @@ async function pending(over: Partial<SiteInput> = { confirmAlert: OWNER }, email
   h.mailer.sent.length = 0
   const confirm = (t = token, d = deps) =>
     newsletterConfirm(new Request(`${API}/confirm`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `t=${t}` }), site, d)
-  return { h, site, deps, confirm, status: () => h.store.newsletter.get(site.table)!.get(email)!.status }
+  return { h, site, deps, token, confirm, status: () => h.store.newsletter.get(site.table)!.get(email)!.status }
 }
 
 const expectConfirmed = (res: Response) => {
@@ -63,6 +63,15 @@ describe("confirmAlert", () => {
     expect(p.h.store.calls).toEqual(["nlConfirm"])
     expect([...p.h.store.quota]).toEqual(quota)
     expect(errors).not.toHaveBeenCalled()
+  })
+  it.each([["its own page", {}], ["the API page", { paths: { unsubscribePage: "/api/newsletter/unsubscribe", unsubscribeApi: "/api/newsletter/unsubscribe", confirmPage: "/api/newsletter/confirm", confirmApi: "/api/newsletter/confirm" } }]])("opening the link without pressing the button sends nothing (%s)", async (_n, over) => {
+    const p = await pending({ confirmAlert: OWNER, ...over })
+    p.h.store.calls.length = 0
+    await newsletterConfirm(new Request(`${API}/confirm?t=${p.token}`), p.site, p.deps)
+    await p.h.settle()
+    expect(p.h.mailer.sent).toHaveLength(0)
+    expect(p.h.store.calls).toEqual([])
+    expect(p.status()).toBe("pending")
   })
   it("a used, unknown, malformed or expired link sends nothing", async () => {
     const p = await pending()
