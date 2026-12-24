@@ -34,6 +34,19 @@ describe("confirmMail", () => {
     expectStandard(await signUp(undefined))
     expect(errors).not.toHaveBeenCalled()
   })
+  it("the standard email is exactly this, byte for byte", async () => {
+    const { h } = await signUp(undefined)
+    const { subject, text, html } = h.mailer.sent[0]!
+    const link = LINK_RE.exec(text)![0]
+    expect(subject).toBe("Confirm")
+    expect(text).toBe(`Hi,\n\nConfirm body\n\n${link}\n\nnote\n\nRobby Choate`)
+    expect(html).toBe(`<!doctype html><html><body style="margin:0;padding:24px;font:16px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1a1917;background:#fff">
+<p>Hi,</p>
+<p>Confirm body</p>
+<p><a href="${link}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#1a1917;color:#fff;text-decoration:none">Open</a></p><p style="color:#666;font-size:14px">note</p>
+<p>Robby Choate</p>
+</body></html>`)
+  })
   it("sends the site's own subject, text and html, with the live link", async () => {
     const { h, site } = await signUp(designed)
     const m = h.mailer.sent[0]!
@@ -75,6 +88,19 @@ describe("confirmMail", () => {
     expect(line).toContain("confirmMail")
     expect(line).not.toContain(EMAIL)
     expect(line).not.toMatch(LINK_RE)
+  })
+  it.each(["subject", "text", "html"])("a promise left un-awaited as %s that rejects is handled, and the standard email still goes out", async (field) => {
+    const unhandled = vi.fn()
+    process.on("unhandledRejection", unhandled)
+    try {
+      expectStandard(await signUp((ctx: { link: string }) => ({ ...designed(ctx), [field]: Promise.reject(new Error(`bad ${ctx.link}`)) })))
+      await new Promise((r) => setTimeout(r, 10))
+    } finally {
+      process.off("unhandledRejection", unhandled)
+    }
+    expect(unhandled).not.toHaveBeenCalled()
+    expect(errors).toHaveBeenCalledTimes(1)
+    expect(errors.mock.calls[0]!.join(" ")).not.toMatch(LINK_RE)
   })
   it.each([["escaped", esc], ["plain", (s: string) => s]])("the link check accepts an %s link in html", (_n, f) => {
     const link = "https://robbychoate.com/c?a=1&t=2"

@@ -97,9 +97,11 @@ export function confirmationMail(site: Site, link: string, now: Date): DesignedM
   try {
     const made: unknown = site.confirmMail({ link, now: new Date(now) })
     if (made == null) return standard()
-    /* Plain JavaScript sites can pass an async function; its rejection must not go unhandled. */
-    if (made instanceof Promise) made.catch(() => {})
+    /* A plain JavaScript template can be async, or leave a promise un-awaited in a field. Either is unusable below,
+       but if it rejects unhandled, Node exits before the standard email is out. */
+    Promise.resolve(made).catch(() => {})
     const { subject, text, html } = made as Partial<DesignedMail>
+    for (const v of [subject, text, html]) Promise.resolve(v).catch(() => {})
     if (!filled(subject) || !filled(text) || !filled(html)) problem = "subject, text or html is missing"
     else if (/[\r\n]/.test(subject)) problem = "subject has a line break"
     else if (!text.includes(link)) problem = "text lacks the link"
