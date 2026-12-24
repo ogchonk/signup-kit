@@ -2,6 +2,8 @@
    paths and the names of the environment variables that hold its secrets. defineSite() validates it
    once at import time so a bad config fails the build, not a visitor's request. */
 
+import { isEmail } from "./email"
+
 export type Kind = "waitlist" | "newsletter"
 
 export type MailCopy = {
@@ -64,6 +66,10 @@ export type SiteInput = {
   }
   /** Newsletter only: replaces the standard confirmation email. copy.confirm stays required, as the fallback. */
   confirmMail?: ConfirmMail
+  /** Newsletter only: one plain address that gets a short email each time someone confirms. Absent: no alert. */
+  confirmAlert?: string
+  /** IANA time zone for the time in that alert. Default "America/Chicago". */
+  alertTimeZone?: string
 }
 
 export type EnvNames = {
@@ -83,6 +89,8 @@ export type Site = Required<Pick<SiteInput, "site" | "kind" | "url" | "table" | 
   defaultSource: string
   env: EnvNames
   confirmMail?: ConfirmMail
+  confirmAlert?: string
+  alertTimeZone?: string
 }
 
 export const TABLE_RE = /^[a-z_][a-z0-9_]{0,62}$/
@@ -137,6 +145,19 @@ export function defineSite(input: SiteInput): Site {
     if (typeof input.confirmMail !== "function") fail("confirmMail must be a function")
     if (input.kind !== "newsletter") fail("confirmMail is only for a newsletter")
   }
+  if (input.confirmAlert !== undefined) {
+    if (typeof input.confirmAlert !== "string" || !isEmail(input.confirmAlert)) fail("confirmAlert must be one plain email address")
+    if (input.kind !== "newsletter") fail("confirmAlert is only for a newsletter")
+  }
+  if (input.alertTimeZone !== undefined) {
+    if (input.confirmAlert === undefined) fail("alertTimeZone needs confirmAlert")
+    try {
+      if (typeof input.alertTimeZone !== "string") throw new RangeError()
+      new Intl.DateTimeFormat("en-US", { timeZone: input.alertTimeZone })
+    } catch {
+      fail('alertTimeZone must be a time zone name such as "America/Chicago"')
+    }
+  }
   const sources = input.sources?.length ? input.sources : [input.defaultSource ?? input.site]
   for (const s of sources) if (!/^[a-z0-9-]{1,40}$/.test(s)) fail(`source "${s}" must be lowercase letters, digits or hyphens`)
   const pool = input.pool ?? `${input.site}-${input.kind}`
@@ -158,6 +179,8 @@ export function defineSite(input: SiteInput): Site {
     defaultSource: input.defaultSource ?? sources[0]!,
     env: { ...DEFAULT_ENV, ...input.env },
     confirmMail: input.confirmMail,
+    confirmAlert: input.confirmAlert,
+    alertTimeZone: input.alertTimeZone,
   }
 }
 

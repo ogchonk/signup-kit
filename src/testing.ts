@@ -133,7 +133,7 @@ export function fakeStore(): FakeStore {
       for (const r of nl(table).values()) {
         if (r.confirm_token_hash === tokenHash && r.status === "pending" && r.confirm_sent_at !== null && r.confirm_sent_at >= since) {
           Object.assign(r, { status: "confirmed", confirm_token_hash: null, confirm_sends: 0 })
-          return true
+          return r.email
         }
       }
       return false

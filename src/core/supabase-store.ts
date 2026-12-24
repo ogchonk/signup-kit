@@ -154,7 +154,7 @@ export function supabaseStore(url: string, key: string, client?: DbClient): Stor
         .select("email")
         .abortSignal(sig())
       check(error, "newsletter confirm")
-      return (data?.length ?? 0) > 0
+      return (data?.[0] as { email: string } | undefined)?.email ?? false
     },
     async nlUnsubscribe(table, email, reason, now) {
       const { data, error } = await db
