@@ -47,6 +47,20 @@ export const site = defineSite({
 })
 ```
 
+A newsletter can send its own confirmation email with the optional `confirmMail`:
+
+```ts
+import { esc } from "@ogchonk/signup-kit/core"
+// in defineSite({ kind: "newsletter", … })
+confirmMail: ({ link, now }) =>
+  now < new Date("2027-01-02T06:00:00Z")
+    ? { subject: "…", text: `… ${link}`, html: `… <a href="${esc(link)}">Confirm</a>` }
+    : null, // the standard email, from copy.confirm
+```
+
+It must be synchronous, and both `text` and `html` must contain the link. If it throws or returns
+something unusable, one line is logged and the standard email goes out instead.
+
 Environment (names configurable per site): `RESEND_API_KEY`, `SIGNUP_SECRET`, `SUPABASE_URL`,
 `SUPABASE_SECRET_KEY` (falls back to `SUPABASE_SERVICE_ROLE_KEY`), and for newsletters
 `RESEND_WEBHOOK_SECRET`. Missing or malformed secrets answer 503, never a crash.

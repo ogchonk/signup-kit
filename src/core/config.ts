@@ -19,6 +19,12 @@ export type PageCopy = {
   button?: string
 }
 
+export type DesignedMail = { subject: string; text: string; html: string }
+
+/** Builds a site's own confirmation email. `link` is the confirm link, unescaped: escape it for html with esc().
+    `now` is the time of the send, so a design can end on a date. Return null for the standard email. Synchronous only. */
+export type ConfirmMail = (ctx: { link: string; now: Date }) => DesignedMail | null
+
 export type SiteInput = {
   /** Short id, e.g. "ntabc". Used in pool names and idempotency keys. */
   site: string
@@ -56,6 +62,8 @@ export type SiteInput = {
     expired?: PageCopy
     unavailable?: PageCopy
   }
+  /** Newsletter only: replaces the standard confirmation email. copy.confirm stays required, as the fallback. */
+  confirmMail?: ConfirmMail
 }
 
 export type EnvNames = {
@@ -74,6 +82,7 @@ export type Site = Required<Pick<SiteInput, "site" | "kind" | "url" | "table" | 
   sources: string[]
   defaultSource: string
   env: EnvNames
+  confirmMail?: ConfirmMail
 }
 
 export const TABLE_RE = /^[a-z_][a-z0-9_]{0,62}$/
@@ -124,6 +133,10 @@ export function defineSite(input: SiteInput): Site {
     if (!c.confirm || !c.already) fail("copy.confirm and copy.already are required for a newsletter")
     if (!input.paths.confirmApi || !input.paths.confirmPage) fail("paths.confirmApi and paths.confirmPage are required for a newsletter")
   }
+  if (input.confirmMail !== undefined) {
+    if (typeof input.confirmMail !== "function") fail("confirmMail must be a function")
+    if (input.kind !== "newsletter") fail("confirmMail is only for a newsletter")
+  }
   const sources = input.sources?.length ? input.sources : [input.defaultSource ?? input.site]
   for (const s of sources) if (!/^[a-z0-9-]{1,40}$/.test(s)) fail(`source "${s}" must be lowercase letters, digits or hyphens`)
   const pool = input.pool ?? `${input.site}-${input.kind}`
@@ -144,6 +157,7 @@ export function defineSite(input: SiteInput): Site {
     sources,
     defaultSource: input.defaultSource ?? sources[0]!,
     env: { ...DEFAULT_ENV, ...input.env },
+    confirmMail: input.confirmMail,
   }
 }
 

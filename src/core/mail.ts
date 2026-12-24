@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { SEND_MS, freshSignal } from "./timeout"
-import type { MailCopy } from "./config"
+import type { DesignedMail, MailCopy, Site } from "./config"
 
 /* Resend, called over plain fetch so the request carries an Idempotency-Key and its own deadline.
    Escaping covers attribute context too (audit fault 7: the old esc() left double quotes alone and the
@@ -83,6 +83,35 @@ ${noteFirst ? note + button : button + note}
 <p>${esc(signer)}</p>
 </body></html>`
   return { text, html }
+}
+
+const filled = (v: unknown): v is string => typeof v === "string" && v.trim() !== ""
+
+/** The site's designed confirmation email, or the standard one when there is no design, it returns null, or it
+    fails: a broken template never costs a sign-up its email. The log line carries no address and no link. */
+export function confirmationMail(site: Site, link: string, now: Date): DesignedMail {
+  const copy = site.copy.confirm!
+  const standard = () => ({ subject: copy.subject, ...renderMail(copy, link, site.signer) })
+  if (!site.confirmMail) return standard()
+  let problem: string
+  try {
+    const made: unknown = site.confirmMail({ link, now: new Date(now) })
+    if (made == null) return standard()
+    /* A plain JavaScript template can be async, or leave a promise un-awaited in a field. Either is unusable below,
+       but if it rejects unhandled, Node exits before the standard email is out. */
+    Promise.resolve(made).catch(() => {})
+    const { subject, text, html } = made as Partial<DesignedMail>
+    for (const v of [subject, text, html]) Promise.resolve(v).catch(() => {})
+    if (!filled(subject) || !filled(text) || !filled(html)) problem = "subject, text or html is missing"
+    else if (/[\r\n]/.test(subject)) problem = "subject has a line break"
+    else if (!text.includes(link)) problem = "text lacks the link"
+    else if (!html.includes(esc(link)) && !html.includes(link)) problem = "html lacks the link"
+    else return { subject, text, html }
+  } catch {
+    problem = "it threw"
+  }
+  console.error("[signup-kit] confirmMail unusable, sending the standard email:", problem)
+  return standard()
 }
 
 export function unsubscribeHeaders(oneClickUrl: string): Record<string, string> {
